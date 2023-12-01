@@ -4,13 +4,13 @@ This has the record of what was changed on the on-prem Bookstack server, `rc-boo
 
 Setup work was done by Karl, on his Cardinal Protect laptop (hostname `ITS-C02C91G0MD6R`).
 
-# Vault
+## Vault
 
 The Vault project `projects/uit-rc-bookstack` was previously created via HelpSU RITM00381096: Secret backend, path `secret/projects/uit-rc-bookstack`, workgroup `research-computing:ruthm`, AppRole yes but read-only.
 
 Xueshan originally created a `PLACEHOLDER` entry, which was deleted.
 
-## Static password secrets
+### Static password secrets
 
 Random 20-character (`pwgen 20 1`) passwords were put in to Vault at:
 
@@ -20,7 +20,7 @@ Random 20-character (`pwgen 20 1`) passwords were put in to Vault at:
 
 Karl used the [Vault web UI](https://vault.stanford.edu), logging in via LDAP, username `akkornel`.
 
-## App ID
+### App ID
 
 To get the Vault App ID information, Karl used the Vault CLI
 
@@ -31,13 +31,13 @@ Key        Value
 role_id    95f61b37-3aa5-af85-bc2b-020a19c849b4
 ```
 
-# SAML Cert
+## SAML Cert
 
 The `create-saml-cert.sh` script was used to create the SAML cert.  It was uploaded into Vault at ``projects/uit-rc-bookstack/saml`, keys `cert` and `key`.  The `validUntil` date is `2025-11-29T02:21:50Z`.
 
 The temporary cert (`cert-7982.pem`) and key (`key-7982.pem`) files were wiped using `bcwipe`, after they were loaded into Vault.
 
-# Google Cloud Project
+## Google Cloud Project
 
 To get things going, the Google Cloud Project `srcc-gcp-ruth-will-phs-testing` is being used.  The Bucket `bookstack-backups` was created with this configuration:
 
@@ -65,7 +65,7 @@ The Service Account was given the "Storage Object Admin" role, with this conditi
 }
 ```
 
-# LXC VM creation
+## LXC VM creation
 
 ```
 curl -LO https://github.com/stanford-rc/bookstack/raw/main/create-lxc.sh
@@ -112,3 +112,47 @@ You can then access /root/repo and run the next scripts!
 ```
 
 After that, there was a delay until NetDB picked up the new MAC address.
+
+## Vault AppRole Secret
+
+On Karl's laptop, using the Vault CLI, the AppRole secret was obtained with the command `vault write -field=secret_id auth/approle/role/uit-rc-bookstack/secret-id ttl=1h`.  
+
+In the VM, the secrets were fetched from Vault:
+
+```
+root@rc-bookstack-srcf:~# ./repo/fetch-vault.sh
+Using Vault server address https://vault.stanford.edu
+Using Vault AppRole Role ID 95f61b37-3aa5-af85-bc2b-020a19c849b4
+Using Vault Key-Value Secrets Engine mounted at secret
+Using base path projects/uit-rc-bookstack
+
+Please enter the Vault AppRole's Secret ID: XXXXXXXXXXXXXXX
+Use Secret ID XXXXXXXXXXXXXXX [y/n]? y
+Will write SAML cert to /run/bookstack/sp_cert.pem
+Will write SAML key to /run/bookstack/sp_key.pem
+Will write MariaDB root password to /run/bookstack/db-root
+Will write Bookstack DB password to /run/bookstack/db-bookstack
+Will write Restic repository password to /run/bookstack/restic-password
+Will write Restic GCP service account JSON to /run/bookstack/restic-gcp.json
+```
+
+## Starting the Stack
+
+The stack was started with standard authentication using `cd ~/repo` and `BOOKSTACK_AUTH_METHOD=standard docker-compose up`.  After a few minutes, Karl could log in to https://rc-bookstack-srcf.stanford.edu with default (static) credentials.
+
+The stack was stopped, and restarted in SAML2 mode with `BOOKSTACK_AUTH_METHOD=saml2 docker-compose up`.  Metadata was downloaded from https://rc-bookstack-srcf.stanford.edu/saml2/metadata, to loading into the SPDB.
+
+## SPDB
+
+An SPDB entry was set up with this configuration:
+
+* Entity ID (from the metadata): https://rc-bookstack-srcf.stanford.edu
+* Contact: [srcc-support](mailto:srcc-support@stanford.edu)
+* Login URL: https://srcc-bookstack-srcf.stanford.edu/saml2/login
+* Owning Workgroups: research-computing:ruthm
+* Description: RC Bookstack
+* Send Workgroups: `research-computing:bookstack`, `research-computing:bookstack-rc`, `research-computing:bookstack-admins`
+
+Also, the metadata's `validUntil` date was changed to `2025-11-29T02:21:50Z`.
+
+It took around half an hour for the changes to fully propagate throughout Stanford Login.
