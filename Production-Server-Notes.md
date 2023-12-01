@@ -156,3 +156,6 @@ An SPDB entry was set up with this configuration:
 Also, the metadata's `validUntil` date was changed to `2025-11-29T02:21:50Z`.
 
 It took around half an hour for the changes to fully propagate throughout Stanford Login.
+
+Once Karl could log in to Bookstack, the stack was stopped again, and restarted in Standard auth mode with `BOOKSTACK_AUTH_METHOD=standard docker-compose up`.  Karl was added to the Admin group, and the stack was again shut down and restarted into SAML mode with `BOOKSTACK_AUTH_METHOD=saml2 docker-compose up -d`.  `/etc/environment` was also updated to set `BOOKSTACK_AUTH_METHOD=saml2`.
+
